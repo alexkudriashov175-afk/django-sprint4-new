@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>{{ profile_user.first_name }} {{ profile_user.last_name }}</h1>
+  <p>@{{ profile_user.username }}</p>
+
+  {% if user.is_authenticated and user == profile_user %}
+    <a href="{% url 'users:profile_edit' %}">Редактировать профиль</a>
+    <a href="{% url 'password_change' %}">Изменить пароль</a>
+  {% endif %}
+
+  <h2>Публикации</h2>
+  {% for post in page_obj %}
+    <article class="mb-5">
+      {% include "includes/post_card.html" %}
+    </article>
+  {% empty %}
+    <p>Публикаций пока нет.</p>
+  {% endfor %}
+  {% include "includes/paginator.html" %}
+{% endblock %}

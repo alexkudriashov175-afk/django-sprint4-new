@@ -1,0 +1,1 @@
+COUNT_POSTS = 5

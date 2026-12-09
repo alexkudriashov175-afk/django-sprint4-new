@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load django_bootstrap5 %}
+
+{% block content %}
+  <h1>
+    {% if object %}
+      Редактирование комментария
+    {% else %}
+      Новый комментарий
+    {% endif %}
+  </h1>
+  <form method="post">
+    {% csrf_token %}
+    {% bootstrap_form form %}
+    <button type="submit" class="btn btn-primary">Отправить</button>
+  </form>
+  <a href="{% url 'blog:post_detail' view.kwargs.post_id %}">
+    Назад к публикации
+  </a>
+{% endblock %}
