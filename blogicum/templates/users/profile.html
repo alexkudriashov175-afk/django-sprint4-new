@@ -5,7 +5,7 @@
   <p>@{{ profile_user.username }}</p>
 
   {% if user.is_authenticated and user == profile_user %}
-    <a href="{% url 'users:profile_edit' %}">Редактировать профиль</a>
+    <a href="{% url 'blog:edit_profile' %}">Редактировать профиль</a>
     <a href="{% url 'password_change' %}">Изменить пароль</a>
   {% endif %}
 

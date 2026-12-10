@@ -7,5 +7,5 @@
     {{ form.as_p }}
     <button type="submit">Сохранить</button>
   </form>
-  <a href="{% url 'users:profile' user.username %}">Назад к профилю</a>
+  <a href="{% url 'blog:profile' user.username %}">Назад к профилю</a>
 {% endblock %}

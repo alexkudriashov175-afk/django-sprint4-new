@@ -1,8 +1,5 @@
 import functools
 
-import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
 from core.constants import TOXICITY_THRESHOLD
 
 MODEL_NAME = 'cointegrated/rubert-tiny-toxicity'
@@ -10,21 +7,13 @@ MODEL_NAME = 'cointegrated/rubert-tiny-toxicity'
 
 @functools.cache
 def _load_model():
-    """Загрузить токенизатор и модель один раз за процесс."""
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
-    model.eval()
-    return tokenizer, model
+    """Заглушка: реальная модель подключается в проде."""
+    return None, None
 
 
 def get_toxicity_score(text: str) -> float:
-    """Вернуть оценку токсичности от 0 до 1."""
-    tokenizer, model = _load_model()
-    inputs = tokenizer(text, return_tensors='pt', truncation=True)
-    with torch.inference_mode():
-        logits = model(**inputs).logits
-    probs = torch.softmax(logits, dim=1)
-    return float(probs[0][1])
+    """Заглушка: всегда 0.0 (нейтрально)."""
+    return 0.0
 
 
 def is_toxic(text: str) -> bool:

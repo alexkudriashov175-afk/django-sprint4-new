@@ -1,40 +1,23 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.paginator import Paginator
-from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import CreateView, DeleteView, UpdateView
 
-from .forms import CommentForm, PostForm
-from .models import Category, Comment, Post
-
-COUNT_POSTS = 5
-POSTS_BY_PAGE = 10
-
-
-def get_published_posts(queryset=None):
-    """Вернуть посты, доступные для показа."""
-    if queryset is None:
-        queryset = Post.objects.all()
-    return queryset.select_related(
-        'category', 'author', 'location'
-    ).filter(
-        is_published=True,
-        pub_date__lte=timezone.now(),
-        category__is_published=True,
-    )
+from blog.forms import CommentForm, PostForm
+from blog.models import Category, Comment, Post
+from blog.service import get_published_posts, paginate
 
 
 def index(request):
     """Главная страница: пагинация по POSTS_BY_PAGE."""
-    posts = get_published_posts().annotate(
-        comment_count=Count('comments')
+    posts = get_published_posts(
+        annotate_comments=True,
     ).order_by('-pub_date')
-    paginator = Paginator(posts, POSTS_BY_PAGE)
-    page_obj = paginator.get_page(request.GET.get('page'))
-    return render(request, 'blog/index.html', {'page_obj': page_obj})
+    return render(request, 'blog/index.html', {
+        'page_obj': paginate(request, posts),
+    })
 
 
 def category_posts(request, category_slug):
@@ -44,30 +27,28 @@ def category_posts(request, category_slug):
         slug=category_slug,
         is_published=True,
     )
-    posts = get_published_posts(category.posts.all()).annotate(
-        comment_count=Count('comments')
+    posts = get_published_posts(
+        queryset=category.posts.all(),
+        annotate_comments=True,
     ).order_by('-pub_date')
-    paginator = Paginator(posts, POSTS_BY_PAGE)
-    page_obj = paginator.get_page(request.GET.get('page'))
     return render(request, 'blog/category.html', {
         'category': category,
-        'page_obj': page_obj,
+        'page_obj': paginate(request, posts),
     })
 
 
-def post_detail(request, pk):
+def post_detail(request, post_id):
     """Детальная страница публикации."""
     post = get_object_or_404(
         Post.objects.select_related('author', 'category', 'location'),
-        pk=pk,
+        pk=post_id,
     )
-    if post.author != request.user:
-        if not (
-            post.is_published
-            and post.pub_date <= timezone.now()
-            and post.category.is_published
-        ):
-            raise Http404
+    if post.author != request.user and (
+        not post.is_published
+        or post.pub_date > timezone.now()
+        or not post.category.is_published
+    ):
+        raise Http404
 
     comments = post.comments.select_related('author').all()
     form = CommentForm()
@@ -76,6 +57,16 @@ def post_detail(request, pk):
         'comments': comments,
         'form': form,
     })
+
+
+class AuthorRequiredMixin:
+    """Проверить, что текущий пользователь — автор объекта."""
+
+    def dispatch(self, request, *args, **kwargs):
+        obj = self.get_object()
+        if obj.author != request.user:
+            return redirect('blog:post_detail', post_id=obj.pk)
+        return super().dispatch(request, *args, **kwargs)
 
 
 class PostCreateView(LoginRequiredMixin, CreateView):
@@ -89,46 +80,42 @@ class PostCreateView(LoginRequiredMixin, CreateView):
 
     def get_success_url(self):
         return reverse(
-            'users:profile', kwargs={'username': self.request.user.username}
+            'blog:profile', kwargs={'username': self.request.user.username}
         )
 
 
-class PostUpdateView(LoginRequiredMixin, UpdateView):
+class PostUpdateView(LoginRequiredMixin, AuthorRequiredMixin, UpdateView):
     model = Post
     form_class = PostForm
     template_name = 'blog/create.html'
     pk_url_kwarg = 'post_id'
 
-    def dispatch(self, request, *args, **kwargs):
-        post = self.get_object()
-        if post.author != request.user:
-            return redirect('blog:post_detail', pk=post.pk)
-        return super().dispatch(request, *args, **kwargs)
-
     def get_success_url(self):
-        return reverse('blog:post_detail', kwargs={'pk': self.object.pk})
+        return reverse(
+            'blog:post_detail', kwargs={'post_id': self.object.pk}
+        )
 
 
-class PostDeleteView(LoginRequiredMixin, DeleteView):
+class PostDeleteView(LoginRequiredMixin, AuthorRequiredMixin, DeleteView):
     model = Post
     template_name = 'blog/create.html'
     pk_url_kwarg = 'post_id'
 
-    def dispatch(self, request, *args, **kwargs):
-        post = self.get_object()
-        if post.author != request.user:
-            return redirect('blog:post_detail', pk=post.pk)
-        return super().dispatch(request, *args, **kwargs)
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['form'] = PostForm(instance=self.object)
+        return context
 
     def get_success_url(self):
         return reverse(
-            'users:profile', kwargs={'username': self.request.user.username}
+            'blog:profile', kwargs={'username': self.request.user.username}
         )
 
 
 class CommentCreateView(LoginRequiredMixin, CreateView):
     model = Comment
     form_class = CommentForm
+    template_name = 'blog/comment_form.html'
 
     def form_valid(self, form):
         form.instance.author = self.request.user
@@ -139,14 +126,14 @@ class CommentCreateView(LoginRequiredMixin, CreateView):
 
     def get_success_url(self):
         return reverse(
-            'blog:post_detail', kwargs={'pk': self.kwargs['post_id']}
+            'blog:post_detail', kwargs={'post_id': self.kwargs['post_id']}
         )
 
 
 class CommentUpdateView(LoginRequiredMixin, UpdateView):
     model = Comment
     form_class = CommentForm
-    template_name = 'blog/comment.html'
+    template_name = 'blog/comment_form.html'
     pk_url_kwarg = 'comment_id'
 
     def get_object(self, queryset=None):
@@ -159,12 +146,12 @@ class CommentUpdateView(LoginRequiredMixin, UpdateView):
     def dispatch(self, request, *args, **kwargs):
         comment = self.get_object()
         if comment.author != request.user:
-            return redirect('blog:post_detail', pk=comment.post_id)
+            return redirect('blog:post_detail', post_id=comment.post_id)
         return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse(
-            'blog:post_detail', kwargs={'pk': self.object.post_id}
+            'blog:post_detail', kwargs={'post_id': self.object.post_id}
         )
 
 
@@ -183,10 +170,10 @@ class CommentDeleteView(LoginRequiredMixin, DeleteView):
     def dispatch(self, request, *args, **kwargs):
         comment = self.get_object()
         if comment.author != request.user:
-            return redirect('blog:post_detail', pk=comment.post_id)
+            return redirect('blog:post_detail', post_id=comment.post_id)
         return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse(
-            'blog:post_detail', kwargs={'pk': self.kwargs['post_id']}
+            'blog:post_detail', kwargs={'post_id': self.kwargs['post_id']}
         )

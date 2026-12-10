@@ -1,6 +1,6 @@
+from core.constants import MODERATION_ERROR
 from django import forms
 
-from core.constants import MODERATION_ERROR
 from .models import Comment, Post
 from .moderation import is_toxic
 
