@@ -1,6 +1,5 @@
-from django.urls import include, path
-
 from blog import views
+from django.urls import include, path
 from users.views import ProfileEditView, ProfileView
 
 app_name = 'blog'

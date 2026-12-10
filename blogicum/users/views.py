@@ -1,10 +1,11 @@
-from blog.service import get_published_posts, paginate
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DetailView, UpdateView
+
+from blog.service import get_published_posts, paginate
 from users.forms import ProfileEditForm
 
 User = get_user_model()
@@ -36,7 +37,7 @@ class ProfileView(DetailView):
             queryset=profile_user.posts.all(),
             filter_published=(self.request.user != profile_user),
             annotate_comments=True,
-        ).order_by('-pub_date')
+        )
         context['page_obj'] = paginate(self.request, posts)
         return context
 
