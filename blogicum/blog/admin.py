@@ -1,6 +1,7 @@
-from blog.models import Category, Comment, Location, Post
 from django.contrib import admin
 from django.utils.html import format_html
+
+from blog.models import Category, Comment, Location, Post
 
 
 @admin.register(Category)

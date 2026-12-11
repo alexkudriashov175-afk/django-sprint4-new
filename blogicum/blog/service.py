@@ -1,8 +1,9 @@
-from blog.models import Post
-from core.constants import POSTS_BY_PAGE
 from django.core.paginator import Paginator
 from django.db.models import Count
 from django.utils import timezone
+
+from blog.models import Post
+from core.constants import POSTS_BY_PAGE
 
 
 def get_published_posts(

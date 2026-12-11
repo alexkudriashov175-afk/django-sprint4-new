@@ -1,7 +1,8 @@
+from django import forms
+
 from blog.models import Comment, Post
 from blog.moderation import is_toxic
 from core.constants import MODERATION_ERROR
-from django import forms
 
 
 class PostForm(forms.ModelForm):

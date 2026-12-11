@@ -1,9 +1,13 @@
 import functools
 
 import torch
-from core.constants import TOXICITY_THRESHOLD
 from django.conf import settings
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+)
+
+from core.constants import TOXICITY_THRESHOLD
 
 MODEL_NAME = 'cointegrated/rubert-tiny-toxicity'
 
