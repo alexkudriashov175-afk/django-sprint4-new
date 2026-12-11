@@ -1,8 +1,9 @@
 import functools
 
-from django.conf import settings
-
+import torch
 from core.constants import TOXICITY_THRESHOLD
+from django.conf import settings
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 MODEL_NAME = 'cointegrated/rubert-tiny-toxicity'
 
@@ -17,10 +18,6 @@ def _load_model():
     """
     if not getattr(settings, 'USE_REAL_MODERATION', False):
         return None, None
-    from transformers import (
-        AutoModelForSequenceClassification,
-        AutoTokenizer,
-    )
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
     model.eval()
@@ -32,7 +29,6 @@ def get_toxicity_score(text: str) -> float:
     tokenizer, model = _load_model()
     if model is None:
         return 0.0
-    import torch
     inputs = tokenizer(text, return_tensors='pt', truncation=True)
     with torch.inference_mode():
         logits = model(**inputs).logits
